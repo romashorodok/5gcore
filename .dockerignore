@@ -1,0 +1,15 @@
+.git
+.gitignore
+docs
+test
+README.md
+third_party/open5gs/.git
+third_party/open5gs/build
+third_party/open5gs/install
+third_party/open5gs/webui/node_modules
+third_party/open5gs/**/*.o
+third_party/open5gs/**/*.a
+third_party/open5gs/**/*.so
+third_party/UERANSIM/.git
+third_party/UERANSIM/build
+third_party/UERANSIM/cmake-build-*

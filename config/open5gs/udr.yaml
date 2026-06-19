@@ -1,0 +1,18 @@
+db_uri: mongodb://admin:admin@mongodb:27017/open5gs?authSource=admin
+
+logger:
+  level: info
+
+global:
+  max:
+    ue: 1024
+
+udr:
+  sbi:
+    server:
+      - address: 10.33.0.80
+        port: 7777
+    client:
+      scp:
+        - uri: http://10.33.0.20:7777
+

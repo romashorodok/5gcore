@@ -1,0 +1,16 @@
+logger:
+  level: info
+
+global:
+  max:
+    ue: 1024
+
+scp:
+  sbi:
+    server:
+      - address: 10.33.0.20
+        port: 7777
+    client:
+      nrf:
+        - uri: http://10.33.0.10:7777
+

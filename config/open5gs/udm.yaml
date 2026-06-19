@@ -1,0 +1,16 @@
+logger:
+  level: info
+
+global:
+  max:
+    ue: 1024
+
+udm:
+  sbi:
+    server:
+      - address: 10.33.0.70
+        port: 7777
+    client:
+      scp:
+        - uri: http://10.33.0.20:7777
+

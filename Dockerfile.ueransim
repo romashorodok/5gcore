@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+
+ARG ALPINE_VERSION=3.22
+
+FROM docker.io/library/alpine:${ALPINE_VERSION} AS builder
+
+RUN apk add --no-cache \
+        build-base \
+        cmake \
+        linux-headers \
+        lksctp-tools-dev
+
+WORKDIR /src/ueransim
+COPY third_party/UERANSIM/ ./
+
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --parallel 2 \
+    && install -D build/nr-gnb /staging/usr/local/bin/nr-gnb \
+    && install -D build/nr-ue /staging/usr/local/bin/nr-ue \
+    && install -D build/nr-cli /staging/usr/local/bin/nr-cli \
+    && install -D build/libdevbnd.so /staging/usr/local/lib/libdevbnd.so
+
+FROM docker.io/library/alpine:${ALPINE_VERSION}
+
+RUN apk add --no-cache \
+        ca-certificates \
+        iproute2 \
+        iptables \
+        libstdc++ \
+        lksctp-tools \
+        tcpdump \
+    && mkdir -p /etc/iproute2 \
+    && ln -sf /usr/share/iproute2/rt_tables /etc/iproute2/rt_tables
+
+COPY --from=builder /staging/ /
+
+ENV LD_LIBRARY_PATH=/usr/local/lib
+
+ENTRYPOINT []

@@ -1,0 +1,25 @@
+services:
+  mongodb:
+    # MongoDB 8.2 can segfault on the newer kernel used by Podman machines.
+    # Keep its data separate because an 8.2 data directory cannot be safely
+    # opened by MongoDB 7.0.
+    image: docker.io/library/mongo:7.0.12-jammy
+    volumes: !override
+      - mongodb-data-macos:/data/db
+    ports:
+      - "127.0.0.1:27017:27017"
+  amf:
+    # Podman/Docker VM port forwarders on macOS do not support SCTP.
+    # AMF remains reachable at 10.34.0.5:38412/SCTP by containers attached
+    # directly to the Compose `ran` network.
+    ports: !reset []
+  upf:
+    # Rootless Podman machines deny /dev/net/tun to an otherwise unprivileged
+    # container even when the device is declared in the Compose file.
+    privileged: true
+  ueransim-ue:
+    # UERANSIM creates a TUN interface for the PDU session.
+    privileged: true
+
+volumes:
+  mongodb-data-macos:
