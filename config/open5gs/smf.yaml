@@ -37,6 +37,8 @@ smf:
       dnn: ims
   dns:
     - 10.33.0.123
+  p-cscf:
+    - 10.33.0.120
   mtu: 1400
   info:
     - s_nssai:

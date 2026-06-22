@@ -20,6 +20,8 @@ services:
   ueransim-ue:
     # UERANSIM creates a TUN interface for the PDU session.
     privileged: true
+  ueransim-ue-b:
+    privileged: true
 
 volumes:
   mongodb-data-macos:

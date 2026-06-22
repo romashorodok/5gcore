@@ -78,6 +78,28 @@ services:
       core:
         ipv4_address: 10.33.0.123
 
+  rtpengine:
+    image: rtpengine:vendored
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.rtpengine
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    entrypoint: [/bin/sh, /usr/local/bin/core-entrypoint.sh]
+    volumes:
+      - ./docker/rtpengine/core-entrypoint.sh:/usr/local/bin/core-entrypoint.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "nc -z 10.33.0.124 9901"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks:
+      core:
+        ipv4_address: 10.33.0.124
+
   nrf:
     <<: *open5gs-common
     pull_policy: build
@@ -322,11 +344,17 @@ services:
         condition: service_healthy
       ims-dns:
         condition: service_healthy
+      rtpengine:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+    entrypoint: [/bin/sh, /usr/local/bin/core-entrypoint.sh]
     dns:
       - 10.33.0.123
     command: [-f, /etc/kamailio/pcscf.cfg]
     volumes:
       - ./config/kamailio/pcscf.cfg:/etc/kamailio/pcscf.cfg:ro
+      - ./docker/kamailio/core-entrypoint.sh:/usr/local/bin/core-entrypoint.sh:ro
     healthcheck:
       test: [CMD-SHELL, "nc -z 10.33.0.120 5060"]
       interval: 5s
@@ -344,6 +372,9 @@ services:
     image: kamailio:6.2.0-dev1-alpine
     pull_policy: never
     restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    entrypoint: [/bin/sh, /usr/local/bin/core-entrypoint.sh]
     depends_on:
       scscf:
         condition: service_healthy
@@ -354,6 +385,7 @@ services:
     command: [-f, /etc/kamailio/icscf.cfg]
     volumes:
       - ./config/kamailio/icscf.cfg:/etc/kamailio/icscf.cfg:ro
+      - ./docker/kamailio/core-entrypoint.sh:/usr/local/bin/core-entrypoint.sh:ro
     healthcheck:
       test: [CMD-SHELL, "nc -z 10.33.0.121 5060"]
       interval: 5s
@@ -368,6 +400,9 @@ services:
     image: kamailio:6.2.0-dev1-alpine
     pull_policy: never
     restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    entrypoint: [/bin/sh, /usr/local/bin/core-entrypoint.sh]
     depends_on:
       kamailio-init:
         condition: service_completed_successfully
@@ -378,6 +413,7 @@ services:
     command: [-f, /etc/kamailio/scscf.cfg]
     volumes:
       - ./config/kamailio/scscf.cfg:/etc/kamailio/scscf.cfg:ro
+      - ./docker/kamailio/core-entrypoint.sh:/usr/local/bin/core-entrypoint.sh:ro
     healthcheck:
       test: [CMD-SHELL, "nc -z 10.33.0.122 6060"]
       interval: 5s
@@ -431,6 +467,9 @@ services:
       - /dev/net/tun:/dev/net/tun
     volumes:
       - ./config/ueransim/ue.yaml:/etc/ueransim/ue.yaml:ro
+    ports:
+      - "127.0.0.1:5070:5070/udp"
+      - "127.0.0.1:40000-40099:40000-40099/udp"
     healthcheck:
       test: [CMD-SHELL, "ip link show dev uesimtun0 >/dev/null"]
       interval: 5s
@@ -440,6 +479,84 @@ services:
     networks:
       ran:
         ipv4_address: 10.34.0.11
+
+  ue-a-rtpengine:
+    image: rtpengine:vendored
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      ueransim-ue:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+    entrypoint: [/bin/sh, /usr/local/bin/ue-edge-entrypoint.sh]
+    volumes:
+      - ./docker/rtpengine/ue-edge-entrypoint.sh:/usr/local/bin/ue-edge-entrypoint.sh:ro
+    network_mode: "service:ueransim-ue"
+
+  ue-a-edge:
+    image: kamailio:6.2.0-dev1-alpine
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      ueransim-ue:
+        condition: service_healthy
+      ue-a-rtpengine:
+        condition: service_started
+    cap_add:
+      - NET_ADMIN
+    entrypoint: [/bin/sh, /usr/local/bin/ue-edge-entrypoint.sh]
+    volumes:
+      - ./config/kamailio/ue-edge.cfg:/etc/kamailio/ue-edge.cfg.template:ro
+      - ./docker/kamailio/ue-edge-entrypoint.sh:/usr/local/bin/ue-edge-entrypoint.sh:ro
+    network_mode: "service:ueransim-ue"
+
+  ueransim-ue-b:
+    image: ueransim:3.3.0
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      subscriber-init:
+        condition: service_completed_successfully
+      ueransim-gnb:
+        condition: service_healthy
+    command: [nr-ue, -c, /etc/ueransim/ue.yaml]
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./config/ueransim/ue-b.yaml:/etc/ueransim/ue.yaml:ro
+    healthcheck:
+      test: [CMD-SHELL, "ip link show dev uesimtun1 >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+    networks:
+      ran:
+        ipv4_address: 10.34.0.12
+
+  baresip-echo:
+    image: baresip:4.9.0-echo
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.baresip
+    restart: unless-stopped
+    depends_on:
+      pcscf:
+        condition: service_healthy
+      ueransim-ue-b:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+    entrypoint: [/bin/sh, /usr/local/bin/echo-entrypoint.sh]
+    volumes:
+      - ./config/baresip/echo/config.template:/etc/baresip/config.template:ro
+      - ./config/baresip/echo/accounts:/etc/baresip/accounts:ro
+      - ./docker/baresip/echo-entrypoint.sh:/usr/local/bin/echo-entrypoint.sh:ro
+    network_mode: "service:ueransim-ue-b"
 
 volumes:
   mongodb-data:

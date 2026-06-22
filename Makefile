@@ -19,3 +19,19 @@ ims-logs:
 
 ims-delete-subscriber:
 	./scripts/delete-ims-subscriber.sh
+
+baresip-macos:
+	./scripts/build-baresip-macos.sh
+
+voip:
+	podman compose -f docker-compose.yaml -f docker-compose.macos.yaml build rtpengine ims-dns pcscf baresip-echo
+	podman compose -f docker-compose.yaml -f docker-compose.macos.yaml up -d --no-build rtpengine ims-dns kamailio-init scscf icscf pcscf subscriber-init ueransim-gnb ueransim-ue ue-a-rtpengine ue-a-edge ueransim-ue-b baresip-echo
+
+voip-call: baresip-macos
+	./scripts/run-baresip-macos.sh
+
+voip-logs:
+	podman compose -f docker-compose.yaml -f docker-compose.macos.yaml logs -f pcscf scscf rtpengine ue-a-edge ue-a-rtpengine baresip-echo
+
+verify-voip:
+	./scripts/verify-voip.sh

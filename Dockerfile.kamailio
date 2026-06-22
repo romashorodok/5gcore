@@ -24,7 +24,7 @@ COPY third_party/kamailio/ ./
 RUN make -C src cfg \
         prefix=/usr/local \
         group_include=klab \
-        include_modules="sl tm rr maxfwd sanity xlog pv textops registrar usrloc db_mongodb ndb_mongodb jansson gcrypt ims_auth" \
+        include_modules="sl tm rr maxfwd sanity xlog pv textops textopsx registrar usrloc db_mongodb ndb_mongodb jansson gcrypt auth ims_auth rtpengine sdpops" \
     && make -C src -j"$(getconf _NPROCESSORS_ONLN)" all \
     && make -C src install
 
@@ -38,6 +38,7 @@ RUN apk add --no-cache \
         libgcrypt \
         libunistring \
         libxml2 \
+        iproute2 \
         mongo-c-driver \
         openssl \
         pcre2 \

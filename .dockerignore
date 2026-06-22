@@ -1,5 +1,6 @@
 .git
 .gitignore
+.build
 docs
 test
 README.md
@@ -17,3 +18,8 @@ third_party/kamailio/.git
 third_party/kamailio/src/**/*.o
 third_party/kamailio/src/**/*.so
 third_party/kamailio/src/kamailio
+third_party/baresip/.git
+third_party/baresip/build
+third_party/rtpengine/.git
+third_party/rtpengine/daemon/*.o
+third_party/rtpengine/daemon/rtpengine

@@ -1,0 +1,70 @@
+FROM docker.io/library/debian:trixie-slim AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV DEB_BUILD_PROFILES="pkg.ngcp-rtpengine.nobcg729 pkg.ngcp-rtpengine.no-transcoding"
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        default-libmysqlclient-dev \
+        gperf \
+        libcurl4-openssl-dev \
+        libevent-dev \
+        libglib2.0-dev \
+        libhiredis-dev \
+        libiptc-dev \
+        libjson-glib-dev \
+        libjwt-dev \
+        libmosquitto-dev \
+        libncurses-dev \
+        libopus-dev \
+        libpcap0.8-dev \
+        libpcre2-dev \
+        libssl-dev \
+        libsystemd-dev \
+        liburing-dev \
+        libwebsockets-dev \
+        pkgconf \
+        zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/src/rtpengine
+COPY third_party/rtpengine/ ./
+
+RUN make -C daemon -j"$(nproc)" rtpengine \
+        with_transcoding=no \
+        without_nftables=yes \
+    && install -D daemon/rtpengine /staging/usr/local/bin/rtpengine
+
+FROM docker.io/library/debian:trixie-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        iproute2 \
+        libcurl4t64 \
+        libevent-2.1-7t64 \
+        libevent-pthreads-2.1-7t64 \
+        libglib2.0-0t64 \
+        libhiredis1.1.0 \
+        libip4tc2 \
+        libip6tc2 \
+        libjson-glib-1.0-0 \
+        libjwt2 \
+        libmosquitto1 \
+        libmariadb3 \
+        libncursesw6 \
+        libopus0 \
+        libpcap0.8t64 \
+        libpcre2-8-0 \
+        libssl3t64 \
+        libsystemd0 \
+        liburing2 \
+        libwebsockets19t64 \
+        netcat-openbsd \
+        tini \
+        zlib1g \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /staging/ /
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/rtpengine"]

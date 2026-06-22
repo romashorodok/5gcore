@@ -43,8 +43,11 @@ esac
 
 podman exec "$upf" iptables -t nat -C POSTROUTING \
     -s 10.45.0.0/16 -j MASQUERADE
-podman exec "$upf" iptables -t nat -C POSTROUTING \
-    -s 10.46.0.0/16 -j MASQUERADE
+if podman exec "$upf" iptables -t nat -C POSTROUTING \
+        -s 10.46.0.0/16 -j MASQUERADE >/dev/null 2>&1; then
+    echo "IMS DNN must not be masqueraded" >&2
+    exit 1
+fi
 podman exec "$ue" ping -I uesimtun0 -c 4 -W 3 8.8.8.8
 podman exec "$ue" ping -I uesimtun1 -c 2 -W 3 10.33.0.120
 

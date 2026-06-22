@@ -9,8 +9,11 @@ COMPOSE = YAML.safe_load(
 
 class ComposeContractTest < Minitest::Test
   OPEN5GS_SERVICES = %w[nrf scp amf smf upf ausf udm udr pcf nssf bsf].freeze
-  UERANSIM_SERVICES = %w[subscriber-init ueransim-gnb ueransim-ue].freeze
+  UERANSIM_SERVICES = %w[
+    subscriber-init ueransim-gnb ueransim-ue ueransim-ue-b
+  ].freeze
   IMS_SERVICES = %w[ims-dns kamailio-init pcscf icscf scscf].freeze
+  VOIP_SERVICES = %w[rtpengine ue-a-rtpengine ue-a-edge baresip-echo].freeze
   ADDRESSES = {
     "mongodb" => "10.33.0.2",
     "nrf" => "10.33.0.10",
@@ -27,7 +30,8 @@ class ComposeContractTest < Minitest::Test
     "pcscf" => "10.33.0.120",
     "icscf" => "10.33.0.121",
     "scscf" => "10.33.0.122",
-    "ims-dns" => "10.33.0.123"
+    "ims-dns" => "10.33.0.123",
+    "rtpengine" => "10.33.0.124"
   }.freeze
 
   def services
@@ -43,7 +47,8 @@ class ComposeContractTest < Minitest::Test
   end
 
   def test_exact_service_set
-    assert_equal (["mongodb"] + OPEN5GS_SERVICES + UERANSIM_SERVICES + IMS_SERVICES).sort,
+    assert_equal (["mongodb"] + OPEN5GS_SERVICES + UERANSIM_SERVICES +
+      IMS_SERVICES + VOIP_SERVICES).sort,
       services.keys.sort
   end
 
@@ -62,6 +67,8 @@ class ComposeContractTest < Minitest::Test
 
       expected_image = if name == "ims-dns"
         "ims-dns:alpine"
+      elsif name == "rtpengine"
+        "rtpengine:vendored"
       elsif IMS_SERVICES.include?(name)
         "kamailio:6.2.0-dev1-alpine"
       else
@@ -76,6 +83,7 @@ class ComposeContractTest < Minitest::Test
     scscf = File.read(File.join(ROOT, "config/kamailio/scscf.cfg"))
     assert_includes scscf, "mongodb://admin:admin@mongodb:27017/kamailio?authSource=admin"
     assert_includes scscf, 'modparam("ims_auth", "av_mode", 1)'
+    assert_includes scscf, "pv_auth_check"
     assert_includes scscf, 'mongodb_find_one("imsdb", "kamailio", "ims_subscribers"'
 
     assert_equal({ "condition" => "service_healthy" },
@@ -85,6 +93,8 @@ class ComposeContractTest < Minitest::Test
     assert_equal({ "condition" => "service_completed_successfully" },
       services.fetch("scscf").fetch("depends_on").fetch("kamailio-init"))
     assert_equal ["10.33.0.123"], services.fetch("pcscf").fetch("dns")
+    assert_equal "service_healthy",
+      services.dig("pcscf", "depends_on", "rtpengine", "condition")
   end
 
   def test_ran_ports_and_addresses
@@ -122,6 +132,9 @@ class ComposeContractTest < Minitest::Test
     ue = services.fetch("ueransim-ue")
     assert_includes ue.fetch("cap_add"), "NET_ADMIN"
     assert_includes ue.fetch("devices"), "/dev/net/tun:/dev/net/tun"
+    ue_b = services.fetch("ueransim-ue-b")
+    assert_includes ue_b.fetch("cap_add"), "NET_ADMIN"
+    assert_includes ue_b.fetch("devices"), "/dev/net/tun:/dev/net/tun"
   end
 
   def test_mongodb_authentication_uri
@@ -190,6 +203,13 @@ class ComposeContractTest < Minitest::Test
     assert_equal ["10.34.0.10"], ue_config.fetch("gnbSearchList")
     assert_equal "internet", ue_config.dig("sessions", 0, "apn")
     assert_equal 1, ue_config.dig("sessions", 0, "slice", "sst")
+
+    ue_b_config = ueransim_config("ue-b")
+    assert_equal "imsi-999700000000002", ue_b_config.fetch("supi")
+    assert_equal "00112233445566778899AABBCCDDEEFF",
+      ue_b_config.fetch("key")
+    assert_equal "000102030405060708090A0B0C0D0E0F",
+      ue_b_config.fetch("op")
   end
 
   def test_subscriber_seed_matches_ueransim
@@ -197,7 +217,9 @@ class ComposeContractTest < Minitest::Test
     assert_includes seed, 'imsi: "999700000000001"'
     assert_includes seed, 'k: "465B5CE8B199B49FAA5F0A2EE238A6BC"'
     assert_includes seed, 'opc: "E8ED289DEBA952E4283B54E88E6183CA"'
-    assert_includes seed, 'amf: "8000"'
+    assert_includes seed, 'imsi: "999700000000002"'
+    assert_includes seed, 'k: "00112233445566778899AABBCCDDEEFF"'
+    assert_includes seed, 'opc: "000102030405060708090A0B0C0D0E0F"'
     assert_includes seed, 'name: "internet"'
     assert_includes seed, "updateOne"
     assert_includes seed, "$setOnInsert"
@@ -209,7 +231,7 @@ class ComposeContractTest < Minitest::Test
 
   def test_core_and_simulator_startup_is_health_gated
     %w[scp amf smf ausf udm udr pcf nssf bsf upf
-       ueransim-gnb ueransim-ue].each do |name|
+       ueransim-gnb ueransim-ue ueransim-ue-b].each do |name|
       assert services.fetch(name).key?("healthcheck"), "#{name} lacks a healthcheck"
     end
 
@@ -219,5 +241,16 @@ class ComposeContractTest < Minitest::Test
       services.dig("ueransim-gnb", "depends_on", "amf", "condition")
     assert_equal "service_healthy",
       services.dig("ueransim-ue", "depends_on", "ueransim-gnb", "condition")
+  end
+
+  def test_voip_media_services_share_ue_namespaces
+    assert_equal "service:ueransim-ue",
+      services.dig("ue-a-edge", "network_mode")
+    assert_equal "service:ueransim-ue",
+      services.dig("ue-a-rtpengine", "network_mode")
+    assert_equal "service:ueransim-ue-b",
+      services.dig("baresip-echo", "network_mode")
+    assert_includes services.dig("ueransim-ue", "ports"),
+      "127.0.0.1:5070:5070/udp"
   end
 end

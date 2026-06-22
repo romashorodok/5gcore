@@ -1,0 +1,1 @@
+Mac UE <sip:999700000000001@ims.test>;auth_user=999700000000001;auth_pass=voice-001;outbound="sip:127.0.0.1:5070;transport=udp";audio_codecs=pcmu,pcma;regint=300

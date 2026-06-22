@@ -1,0 +1,48 @@
+FROM docker.io/library/ubuntu:24.04 AS builder
+
+ARG LIBRE_VERSION=v4.9.0
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        cmake \
+        git \
+        libssl-dev \
+        pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/src
+RUN git clone --depth 1 --branch "${LIBRE_VERSION}" https://github.com/baresip/re.git libre \
+    && cmake -S libre -B libre/build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+    && cmake --build libre/build --parallel "$(nproc)" \
+    && cmake --install libre/build
+
+WORKDIR /usr/src/baresip
+COPY third_party/baresip/ ./
+
+RUN cmake -S . -B build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DMODULES="account;aubridge;auconv;auresamp;echo;g711;menu;netroam;stdio;uuid" \
+    && cmake --build build --parallel "$(nproc)" \
+    && cmake --install build
+
+FROM docker.io/library/ubuntu:24.04
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        iproute2 \
+        libssl3 \
+        tini \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/local/ /usr/local/
+
+ENV LD_LIBRARY_PATH=/usr/local/lib
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["/usr/local/bin/baresip", "-f", "/etc/baresip"]

@@ -1,0 +1,24 @@
+sip_listen             IMS_IP:5062
+sip_transports         udp
+sip_trans_def          udp
+call_max_calls         2
+call_accept            yes
+
+audio_player           aubridge,echo
+audio_source           aubridge,echo
+audio_alert            aubridge,alert
+audio_buffer           20-160
+rtp_ports              31000-31019
+rtp_tos                184
+net_interface          uesimtun1
+net_af                 ipv4
+
+module_path            /usr/local/lib/baresip/modules
+module                 g711.so
+module                 auconv.so
+module                 auresamp.so
+module                 aubridge.so
+module                 uuid.so
+module_app             account.so
+module_app             echo.so
+module_app             netroam.so

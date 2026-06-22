@@ -258,15 +258,87 @@ dedicated IPv4 `ims` DNN uses `10.46.0.0/16`.
 Do not use `localhost` or `.local` as the IMS realm: `localhost` resolves to the
 current UE/container, while `.local` is reserved for multicast DNS.
 
-This first stage uses the current Kamailio `ims_auth` local AKA-vector mode,
-loading K, OPc, and AMF from MongoDB. It is not a complete production IMS:
-there is no Cx/Diameter HSS, Rx/PCF policy integration, IMS IPsec, RTPengine,
-DNS service discovery, or voice-capable UE yet. Open5GS' MongoDB subscriber
-database is not itself an IMS HSS.
+The S-CSCF retains the local AKA-vector path, but the Baresip lab accounts use
+standard SIP Digest authentication. The 5G registration itself still uses 5G
+AKA with the K, OPc, and AMF values stored in Open5GS.
 
 UERANSIM establishes the 5G registration and PDU session but does not implement
-an IMS/SIP user agent. End-to-end IMS registration therefore requires an
-IMS-capable UE or a SIP test client that supports 3GPP AKA.
+an IMS/SIP or audio stack. Baresip supplies that layer for this lab.
+
+## Two-subscriber voice call
+
+The voice extension builds RTPengine and Baresip from the vendored
+`third_party/rtpengine` and `third_party/baresip` trees. Baresip's required
+`libre` dependency is pinned to v4.9.0 during the build.
+
+Start the complete voice stack:
+
+```sh
+make voip
+make verify-voip
+```
+
+It provisions:
+
+| Endpoint | SIP identity | SIP password | Role |
+|---|---|---|---|
+| UE-A | `999700000000001@ims.test` | `voice-001` | Native macOS microphone and speaker |
+| UE-B | `999700000000002@ims.test` | `voice-002` | Headless automatic echo endpoint |
+
+Build and run native Baresip:
+
+```sh
+make voip-call
+```
+
+At the Baresip prompt, call UE-B:
+
+```text
+/dial sip:999700000000002@ims.test
+```
+
+Depending on the Baresip menu mode, entering the URI directly also starts the
+call. Speak into the Mac microphone; UE-B returns the received audio.
+
+The expected media path is:
+
+```text
+macOS Baresip/CoreAudio
+  -> localhost:5070
+  -> UE-A edge Kamailio + RTPengine
+  -> UE-A uesimtun1
+  -> gNB / UPF
+  -> central RTPengine
+  -> UPF / gNB
+  -> UE-B uesimtun1
+  -> Baresip echo
+```
+
+macOS must grant microphone access to the terminal application running
+Baresip. The first native build downloads only the pinned `libre` v4.9.0
+source dependency into `.build/baresip-macos`.
+
+Useful commands:
+
+```sh
+make voip-logs
+make capture
+```
+
+Useful Wireshark filters:
+
+```text
+sip
+rtp
+ip.addr == 10.46.0.2
+ip.addr == 10.46.0.3
+udp.port >= 49000 && udp.port <= 49999
+```
+
+This is a controlled VoNR-style lab, not a production IMS deployment. It does
+not yet implement Cx/Diameter HSS integration, IMS-AKA in Baresip, IMS IPsec,
+emergency calling, charging, or dynamic Rx/PCF media authorization. A static
+5QI-1 PCC rule is installed for the RTP port range.
 
 ## Credits and licenses
 
@@ -288,6 +360,13 @@ not affiliated with or endorsed by the upstream projects.
   `832dfe733fe6d5a342da499e9aa5dbafb9b887ab` (`6.2.0-dev1`) and is licensed
   under the terms included in
   [third_party/kamailio/COPYING](third_party/kamailio/COPYING).
+- [Baresip](https://github.com/baresip/baresip), version 4.9.0-compatible
+  source at commit `66c459e208bb85e4dade8ae802ebea2bb8c1e632`, licensed
+  under the BSD 3-Clause license in
+  [third_party/baresip/LICENSE](third_party/baresip/LICENSE).
+- [RTPengine](https://github.com/sipwise/rtpengine), source at commit
+  `71cceeed5a25a8cc15872c86e76245d323b06a61`, licensed under the terms
+  included in [third_party/rtpengine/LICENSE](third_party/rtpengine/LICENSE).
 
 The vendored Open5GS and UERANSIM trees contain local modifications made in
 June 2026 for container builds, Alpine/musl compatibility, WebUI development,

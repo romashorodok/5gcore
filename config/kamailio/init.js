@@ -6,26 +6,41 @@ kamailio.getCollection("version").updateOne(
   { upsert: true }
 );
 
-kamailio.ims_subscribers.updateOne(
-  { impi: "999700000000001" },
+[
   {
-    $set: {
-      impi: "999700000000001",
-      impu: "sip:999700000000001@ims.test",
-      key: "465B5CE8B199B49FAA5F0A2EE238A6BC",
-      opc: "E8ED289DEBA952E4283B54E88E6183CA",
-      amf: "8000",
-      enabled: true
-    }
+    impi: "999700000000001",
+    impu: "sip:999700000000001@ims.test",
+    key: "465B5CE8B199B49FAA5F0A2EE238A6BC",
+    opc: "E8ED289DEBA952E4283B54E88E6183CA",
+    sip_password: "voice-001"
   },
-  { upsert: true }
-);
+  {
+    impi: "999700000000002",
+    impu: "sip:999700000000002@ims.test",
+    key: "00112233445566778899AABBCCDDEEFF",
+    opc: "000102030405060708090A0B0C0D0E0F",
+    sip_password: "voice-002"
+  }
+].forEach((subscriber) => {
+  kamailio.ims_subscribers.updateOne(
+    { impi: subscriber.impi },
+    {
+      $set: {
+        ...subscriber,
+        amf: "8000",
+        auth_type: "digest",
+        enabled: true
+      }
+    },
+    { upsert: true }
+  );
+});
 
 kamailio.ims_subscribers.createIndex({ impi: 1 }, { unique: true });
 kamailio.location.createIndex({ ruid: 1 }, { unique: true });
 
 printjson({
   database: "kamailio",
-  subscriber: "999700000000001",
+  subscribers: ["999700000000001", "999700000000002"],
   realm: "ims.test"
 });
