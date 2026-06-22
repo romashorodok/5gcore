@@ -26,6 +26,7 @@ wait_for() {
 wait_for "AMF" podman exec "$amf" nc -z 10.33.0.30 7777
 wait_for "UERANSIM gNB" podman exec "$gnb" pidof nr-gnb
 wait_for "UE PDU-session tunnel" podman exec "$ue" ip link show dev uesimtun0
+wait_for "UE IMS PDU-session tunnel" podman exec "$ue" ip link show dev uesimtun1
 wait_for "UPF tunnel" podman exec "$upf" ip link show dev ogstun
 
 ue_address="$(podman exec "$ue" ip -4 -o address show dev uesimtun0 |
@@ -42,6 +43,9 @@ esac
 
 podman exec "$upf" iptables -t nat -C POSTROUTING \
     -s 10.45.0.0/16 -j MASQUERADE
+podman exec "$upf" iptables -t nat -C POSTROUTING \
+    -s 10.46.0.0/16 -j MASQUERADE
 podman exec "$ue" ping -I uesimtun0 -c 4 -W 3 8.8.8.8
+podman exec "$ue" ping -I uesimtun1 -c 2 -W 3 10.33.0.120
 
-echo "5G path verified: UE $ue_address -> UERANSIM gNB -> Open5GS UPF -> Internet"
+echo "5G paths verified: internet DNN and local IMS DNN -> P-CSCF 10.33.0.120"

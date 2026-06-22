@@ -32,16 +32,18 @@ smf:
     - subnet: 2001:db8:cafe::/48
       gateway: 2001:db8:cafe::1
       dnn: internet
+    - subnet: 10.46.0.0/16
+      gateway: 10.46.0.1
+      dnn: ims
   dns:
-    - 8.8.8.8
-    - 1.1.1.1
-    - 2001:4860:4860::8888
+    - 10.33.0.123
   mtu: 1400
   info:
     - s_nssai:
         - sst: 1
           dnn:
             - internet
+            - ims
       tai:
         - plmn_id:
             mcc: 999

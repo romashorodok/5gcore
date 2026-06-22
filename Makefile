@@ -10,3 +10,12 @@ verify:
 
 capture:
 	./scripts/capture-5g.sh 30
+
+ims:
+	podman compose -f docker-compose.yaml -f docker-compose.macos.yaml up -d --build ims-dns kamailio-init scscf icscf pcscf
+
+ims-logs:
+	podman compose -f docker-compose.yaml -f docker-compose.macos.yaml logs -f pcscf icscf scscf
+
+ims-delete-subscriber:
+	./scripts/delete-ims-subscriber.sh

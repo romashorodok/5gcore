@@ -1,0 +1,17 @@
+$ORIGIN ims.test.
+$TTL 60
+@ IN SOA ns.ims.test. root.localhost. (
+    2026062201 3600 900 604800 60
+)
+@       IN NS ns
+ns      IN A 10.33.0.123
+pcscf   IN A 10.33.0.120
+icscf   IN A 10.33.0.121
+scscf   IN A 10.33.0.122
+
+_sip._udp.pcscf IN SRV 0 0 5060 pcscf
+_sip._tcp.pcscf IN SRV 0 0 5060 pcscf
+_sip._udp       IN SRV 0 0 5060 icscf
+_sip._tcp       IN SRV 0 0 5060 icscf
+_sip._udp.scscf IN SRV 0 0 6060 scscf
+_sip._tcp.scscf IN SRV 0 0 6060 scscf

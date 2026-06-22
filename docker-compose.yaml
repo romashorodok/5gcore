@@ -42,6 +42,42 @@ services:
     networks:
       - core
 
+  kamailio-init:
+    image: docker.io/library/mongo:7.0.12-jammy
+    restart: "no"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./config/kamailio/init.js:/config/init.js:ro
+    command:
+      - mongosh
+      - mongodb://admin:admin@mongodb:27017/admin?authSource=admin
+      - --quiet
+      - /config/init.js
+    networks:
+      - core
+
+  ims-dns:
+    image: ims-dns:alpine
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.ims-dns
+    restart: unless-stopped
+    volumes:
+      - ./config/ims-dns/named.conf:/etc/bind/named.conf:ro
+      - ./config/ims-dns/db.ims-test:/etc/bind/db.ims-test:ro
+    healthcheck:
+      test: [CMD-SHELL, "dig +short @127.0.0.1 pcscf.ims.test A | grep -q '^10.33.0.120$'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      core:
+        ipv4_address: 10.33.0.123
+
   nrf:
     <<: *open5gs-common
     pull_policy: build
@@ -273,6 +309,84 @@ services:
     networks:
       core:
         ipv4_address: 10.33.0.110
+
+  pcscf:
+    image: kamailio:6.2.0-dev1-alpine
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.kamailio
+    restart: unless-stopped
+    depends_on:
+      icscf:
+        condition: service_healthy
+      ims-dns:
+        condition: service_healthy
+    dns:
+      - 10.33.0.123
+    command: [-f, /etc/kamailio/pcscf.cfg]
+    volumes:
+      - ./config/kamailio/pcscf.cfg:/etc/kamailio/pcscf.cfg:ro
+    healthcheck:
+      test: [CMD-SHELL, "nc -z 10.33.0.120 5060"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    ports:
+      - "127.0.0.1:5060:5060/udp"
+      - "127.0.0.1:5060:5060/tcp"
+    networks:
+      core:
+        ipv4_address: 10.33.0.120
+
+  icscf:
+    image: kamailio:6.2.0-dev1-alpine
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      scscf:
+        condition: service_healthy
+      ims-dns:
+        condition: service_healthy
+    dns:
+      - 10.33.0.123
+    command: [-f, /etc/kamailio/icscf.cfg]
+    volumes:
+      - ./config/kamailio/icscf.cfg:/etc/kamailio/icscf.cfg:ro
+    healthcheck:
+      test: [CMD-SHELL, "nc -z 10.33.0.121 5060"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      core:
+        ipv4_address: 10.33.0.121
+
+  scscf:
+    image: kamailio:6.2.0-dev1-alpine
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      kamailio-init:
+        condition: service_completed_successfully
+      ims-dns:
+        condition: service_healthy
+    dns:
+      - 10.33.0.123
+    command: [-f, /etc/kamailio/scscf.cfg]
+    volumes:
+      - ./config/kamailio/scscf.cfg:/etc/kamailio/scscf.cfg:ro
+    healthcheck:
+      test: [CMD-SHELL, "nc -z 10.33.0.122 6060"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      core:
+        ipv4_address: 10.33.0.122
 
   ueransim-gnb:
     image: ueransim:3.3.0

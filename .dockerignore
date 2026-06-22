@@ -13,3 +13,7 @@ third_party/open5gs/**/*.so
 third_party/UERANSIM/.git
 third_party/UERANSIM/build
 third_party/UERANSIM/cmake-build-*
+third_party/kamailio/.git
+third_party/kamailio/src/**/*.o
+third_party/kamailio/src/**/*.so
+third_party/kamailio/src/kamailio

@@ -10,6 +10,7 @@ COMPOSE = YAML.safe_load(
 class ComposeContractTest < Minitest::Test
   OPEN5GS_SERVICES = %w[nrf scp amf smf upf ausf udm udr pcf nssf bsf].freeze
   UERANSIM_SERVICES = %w[subscriber-init ueransim-gnb ueransim-ue].freeze
+  IMS_SERVICES = %w[ims-dns kamailio-init pcscf icscf scscf].freeze
   ADDRESSES = {
     "mongodb" => "10.33.0.2",
     "nrf" => "10.33.0.10",
@@ -22,7 +23,11 @@ class ComposeContractTest < Minitest::Test
     "udr" => "10.33.0.80",
     "pcf" => "10.33.0.90",
     "nssf" => "10.33.0.100",
-    "bsf" => "10.33.0.110"
+    "bsf" => "10.33.0.110",
+    "pcscf" => "10.33.0.120",
+    "icscf" => "10.33.0.121",
+    "scscf" => "10.33.0.122",
+    "ims-dns" => "10.33.0.123"
   }.freeze
 
   def services
@@ -38,7 +43,7 @@ class ComposeContractTest < Minitest::Test
   end
 
   def test_exact_service_set
-    assert_equal (["mongodb"] + OPEN5GS_SERVICES + UERANSIM_SERVICES).sort,
+    assert_equal (["mongodb"] + OPEN5GS_SERVICES + UERANSIM_SERVICES + IMS_SERVICES).sort,
       services.keys.sort
   end
 
@@ -55,9 +60,31 @@ class ComposeContractTest < Minitest::Test
       assert_equal address, service.fetch("networks").fetch("core").fetch("ipv4_address")
       next if name == "mongodb"
 
-      assert_equal "open5gs:2.8.0-alpine", service.fetch("image")
+      expected_image = if name == "ims-dns"
+        "ims-dns:alpine"
+      elsif IMS_SERVICES.include?(name)
+        "kamailio:6.2.0-dev1-alpine"
+      else
+        "open5gs:2.8.0-alpine"
+      end
+      assert_equal expected_image, service.fetch("image")
     end
     assert_equal ADDRESSES.values.uniq, ADDRESSES.values
+  end
+
+  def test_ims_uses_separate_mongodb_database_and_static_chain
+    scscf = File.read(File.join(ROOT, "config/kamailio/scscf.cfg"))
+    assert_includes scscf, "mongodb://admin:admin@mongodb:27017/kamailio?authSource=admin"
+    assert_includes scscf, 'modparam("ims_auth", "av_mode", 1)'
+    assert_includes scscf, 'mongodb_find_one("imsdb", "kamailio", "ims_subscribers"'
+
+    assert_equal({ "condition" => "service_healthy" },
+      services.fetch("pcscf").fetch("depends_on").fetch("icscf"))
+    assert_equal({ "condition" => "service_healthy" },
+      services.fetch("icscf").fetch("depends_on").fetch("scscf"))
+    assert_equal({ "condition" => "service_completed_successfully" },
+      services.fetch("scscf").fetch("depends_on").fetch("kamailio-init"))
+    assert_equal ["10.33.0.123"], services.fetch("pcscf").fetch("dns")
   end
 
   def test_ran_ports_and_addresses
@@ -130,7 +157,7 @@ class ComposeContractTest < Minitest::Test
     assert_equal 540, config("amf").dig("amf", "time", "t3512", "value")
 
     subnets = config("upf").dig("upf", "session").map { |session| session.fetch("subnet") }
-    assert_equal ["10.45.0.0/16", "2001:db8:cafe::/48"], subnets
+    assert_equal ["10.45.0.0/16", "2001:db8:cafe::/48", "10.46.0.0/16"], subnets
   end
 
   def test_ueransim_static_configuration

@@ -201,6 +201,73 @@ icmp
 ip.addr == 10.45.0.2
 ```
 
+## Experimental Kamailio IMS
+
+The Compose stack includes a lab IMS signaling chain built from the vendored
+`third_party/kamailio` source:
+
+```text
+UE/SIP client -> P-CSCF :5060 -> I-CSCF :5060 -> S-CSCF :6060
+```
+
+Build and start it on macOS:
+
+```sh
+make ims
+make ims-logs
+```
+
+The S-CSCF uses Kamailio's MongoDB connectors and stores its data in the
+separate `kamailio` database on the existing MongoDB server. Containers connect
+to `mongodb:27017`. From macOS, connect to the same server through the published
+loopback port:
+
+```sh
+mongosh 'mongodb://admin:admin@127.0.0.1:27017/admin?authSource=admin' \
+  --file config/kamailio/init.js
+```
+
+or:
+
+```sh
+./scripts/provision-ims-subscriber.sh
+```
+
+Delete the seeded IMS subscriber:
+
+```sh
+make ims-delete-subscriber
+```
+
+The seeded IMS identity is:
+
+| Setting | Value |
+|---|---|
+| IMPI | `999700000000001` |
+| IMPU | `sip:999700000000001@ims.test` |
+| Realm | `ims.test` |
+| K / OPc / AMF | Same values as the Open5GS and UERANSIM subscriber |
+| P-CSCF | `10.33.0.120:5060` inside Compose; `127.0.0.1:5060` from macOS |
+
+The private `ims.test` realm is served only by the authoritative DNS container
+at `10.33.0.123`. It provides `pcscf.ims.test`, `icscf.ims.test`, and
+`scscf.ims.test`, has recursion disabled, and never queries public or Internet
+DNS. Open5GS advertises it to both the `internet` and `ims` PDU sessions. The
+dedicated IPv4 `ims` DNN uses `10.46.0.0/16`.
+
+Do not use `localhost` or `.local` as the IMS realm: `localhost` resolves to the
+current UE/container, while `.local` is reserved for multicast DNS.
+
+This first stage uses the current Kamailio `ims_auth` local AKA-vector mode,
+loading K, OPc, and AMF from MongoDB. It is not a complete production IMS:
+there is no Cx/Diameter HSS, Rx/PCF policy integration, IMS IPsec, RTPengine,
+DNS service discovery, or voice-capable UE yet. Open5GS' MongoDB subscriber
+database is not itself an IMS HSS.
+
+UERANSIM establishes the 5G registration and PDU session but does not implement
+an IMS/SIP user agent. End-to-end IMS registration therefore requires an
+IMS-capable UE or a SIP test client that supports 3GPP AKA.
+
 ## Credits and licenses
 
 This project packages and configures third-party open-source software. It is
@@ -216,6 +283,11 @@ not affiliated with or endorsed by the upstream projects.
   `2a3ef81f189ca95d5c1996a28ed7af9734f5cfb4`. It is offered upstream under
   the [GNU Affero General Public License v3.0](third_party/UERANSIM/LICENSE)
   or a separate commercial license.
+- [Kamailio](https://github.com/kamailio/kamailio), maintained by the Kamailio
+  project contributors. The vendored source is based on commit
+  `832dfe733fe6d5a342da499e9aa5dbafb9b887ab` (`6.2.0-dev1`) and is licensed
+  under the terms included in
+  [third_party/kamailio/COPYING](third_party/kamailio/COPYING).
 
 The vendored Open5GS and UERANSIM trees contain local modifications made in
 June 2026 for container builds, Alpine/musl compatibility, WebUI development,
