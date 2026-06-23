@@ -29,8 +29,12 @@ wait_for "UE PDU-session tunnel" podman exec "$ue" ip link show dev uesimtun0
 wait_for "UE IMS PDU-session tunnel" podman exec "$ue" ip link show dev uesimtun1
 wait_for "UPF tunnel" podman exec "$upf" ip link show dev ogstun
 
-ue_address="$(podman exec "$ue" ip -4 -o address show dev uesimtun0 |
-    awk '{print $4}' | cut -d/ -f1)"
+internet_tunnel="$(podman exec "$ue" sh -c \
+    "ip -4 -o address show | awk '\$4 ~ /^10\\.45\\./ {print \$2; exit}'")"
+ims_tunnel="$(podman exec "$ue" sh -c \
+    "ip -4 -o address show | awk '\$4 ~ /^10\\.46\\./ {print \$2; exit}'")"
+ue_address="$(podman exec "$ue" sh -c \
+    "ip -4 -o address show dev '$internet_tunnel' | awk '{print \$4}' | cut -d/ -f1")"
 
 case "$ue_address" in
     10.45.*)
@@ -41,6 +45,11 @@ case "$ue_address" in
         ;;
 esac
 
+if [ -z "$ims_tunnel" ]; then
+    echo "Unexpected or missing IMS tunnel" >&2
+    exit 1
+fi
+
 podman exec "$upf" iptables -t nat -C POSTROUTING \
     -s 10.45.0.0/16 -j MASQUERADE
 if podman exec "$upf" iptables -t nat -C POSTROUTING \
@@ -48,7 +57,7 @@ if podman exec "$upf" iptables -t nat -C POSTROUTING \
     echo "IMS DNN must not be masqueraded" >&2
     exit 1
 fi
-podman exec "$ue" ping -I uesimtun0 -c 4 -W 3 8.8.8.8
-podman exec "$ue" ping -I uesimtun1 -c 2 -W 3 10.33.0.120
+podman exec "$ue" ping -I "$internet_tunnel" -c 4 -W 3 8.8.8.8
+podman exec "$ue" ping -I "$ims_tunnel" -c 2 -W 3 10.33.0.120
 
 echo "5G paths verified: internet DNN and local IMS DNN -> P-CSCF 10.33.0.120"

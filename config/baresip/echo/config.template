@@ -10,7 +10,7 @@ audio_alert            aubridge,alert
 audio_buffer           20-160
 rtp_ports              31000-31019
 rtp_tos                184
-net_interface          uesimtun1
+net_interface          IMS_IF
 net_af                 ipv4
 
 module_path            /usr/local/lib/baresip/modules

@@ -30,10 +30,14 @@ wait_for "UE-A SIP edge" podman exec "$edge" pidof kamailio
 wait_for "central RTPengine" podman exec "$rtpengine" nc -z 10.33.0.124 9901
 wait_for "echo Baresip" podman exec "$echo_ua" pidof baresip
 
+ue_a_ims_tunnel=$(podman exec "$ue_a" sh -c \
+    "ip -4 -o address show | awk '\$4 ~ /^10\\.46\\./ {print \$2; exit}'")
+ue_b_ims_tunnel=$(podman exec "$ue_b" sh -c \
+    "ip -4 -o address show | awk '\$4 ~ /^10\\.46\\./ {print \$2; exit}'")
 ue_a_ip=$(podman exec "$ue_a" sh -c \
-    "ip -4 -o address show uesimtun1 | awk '{split(\$4,a,\"/\"); print a[1]}'")
+    "ip -4 -o address show dev '$ue_a_ims_tunnel' | awk '{split(\$4,a,\"/\"); print a[1]}'")
 ue_b_ip=$(podman exec "$ue_b" sh -c \
-    "ip -4 -o address show uesimtun1 | awk '{split(\$4,a,\"/\"); print a[1]}'")
+    "ip -4 -o address show dev '$ue_b_ims_tunnel' | awk '{split(\$4,a,\"/\"); print a[1]}'")
 
 case "$ue_a_ip:$ue_b_ip" in
     10.46.*:10.46.*)
@@ -49,8 +53,8 @@ if [ "$ue_a_ip" = "$ue_b_ip" ]; then
     exit 1
 fi
 
-podman exec "$ue_a" ping -I uesimtun1 -c 2 -W 3 10.33.0.120
-podman exec "$ue_b" ping -I uesimtun1 -c 2 -W 3 10.33.0.120
+podman exec "$ue_a" ping -I "$ue_a_ims_tunnel" -c 2 -W 3 10.33.0.120
+podman exec "$ue_b" ping -I "$ue_b_ims_tunnel" -c 2 -W 3 10.33.0.120
 
 wait_for "echo SIP registration" podman exec "$mongo" mongosh \
     'mongodb://admin:admin@127.0.0.1:27017/kamailio?authSource=admin' \
