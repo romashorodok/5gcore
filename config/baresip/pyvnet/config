@@ -1,0 +1,25 @@
+sip_listen             0.0.0.0:5081
+sip_transports         udp
+sip_trans_def          udp
+call_max_calls         2
+call_accept            yes
+
+audio_player           coreaudio,default
+audio_source           coreaudio,default
+audio_alert            coreaudio,default
+audio_buffer           20-160
+rtp_ports              30000-30019
+rtp_tos                184
+net_af                 ipv4
+
+module_path            PREFIX/lib/baresip/modules
+module                 stdio.so
+module                 g711.so
+module                 auconv.so
+module                 auresamp.so
+module                 coreaudio.so
+module                 uuid.so
+module_app             account.so
+module_app             contact.so
+module_app             menu.so
+module_app             netroam.so

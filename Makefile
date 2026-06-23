@@ -30,6 +30,15 @@ voip:
 voip-call: baresip-macos
 	./scripts/run-baresip-macos.sh
 
+pyvnet-bridge:
+	python3 examples/baresip_pyvnet_bridge.py
+
+pyvnet-wireshark:
+	./scripts/open-pyvnet-wireshark.sh
+
+pyvnet-call: baresip-macos
+	./scripts/run-baresip-pyvnet.sh
+
 voip-logs:
 	podman compose -f docker-compose.yaml -f docker-compose.macos.yaml logs -f pcscf scscf rtpengine ue-a-edge ue-a-rtpengine baresip-echo
 
