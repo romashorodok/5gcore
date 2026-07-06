@@ -3,6 +3,7 @@
  */
 #include <re.h>
 #include <baresip.h>
+#include <stdlib.h>
 
 /**
  *
@@ -76,8 +77,10 @@ static int new_session(struct ua *ua, struct call *call)
 
 	re_snprintf(a, sizeof(a), "A-%p", sess);
 
-	audio_set_devicename(call_audio(sess->call_in), a, a);
-	video_set_devicename(call_video(sess->call_in), a, a);
+	if (!getenv("BARESIP_ECHO_KEEP_CONFIGURED_AUDIO")) {
+		audio_set_devicename(call_audio(sess->call_in), a, a);
+		video_set_devicename(call_video(sess->call_in), a, a);
+	}
 
 	call_set_handlers(sess->call_in, call_event_handler,
 			call_dtmf_handler, sess);

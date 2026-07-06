@@ -1,0 +1,9 @@
+pyvnet Docker IMS SIP bridge listening on 127.0.0.1:62086
+pyvnet Docker IMS RTP bridge listening on 127.0.0.1:49382
+pyvnet Docker IMS RTCP bridge listening on 127.0.0.1:57554
+Forwarding virtual 10.33.0.120:5060 to Docker 127.0.0.1:5060
+RTP SDP is rewritten through pyvnet and Docker RTPengine published ports
+Wrote pyvnet-docker-bridge/ports.env
+Virtual SIP PCAP: /Users/user/proj/5gcore/captures/docker-ims-pyvnet.pcap
+Virtual live Wireshark pipe: /Users/user/proj/5gcore/pyvnet-docker-live.pcap
+Run in another terminal: make pyvnet-docker-call

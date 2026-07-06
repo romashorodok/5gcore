@@ -27,7 +27,7 @@ COPY third_party/baresip/ ./
 RUN cmake -S . -B build \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr/local \
-        -DMODULES="account;aubridge;auconv;auresamp;echo;g711;menu;netroam;stdio;uuid" \
+        -DMODULES="account;aubridge;auconv;auresamp;ausine;echo;g711;menu;netroam;stdio;uuid" \
     && cmake --build build --parallel "$(nproc)" \
     && cmake --install build
 

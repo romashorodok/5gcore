@@ -190,6 +190,53 @@ Open them with:
 open -a Wireshark captures/*.pcap
 ```
 
+## pyvnet core and IMS bridge
+
+The Baresip pyvnet demo creates synthetic SIP/RTP endpoints and writes virtual
+packets to `pyvnet-live.pcap`. For Open5GS and IMS service traffic, use the
+Docker namespace scanner:
+
+```sh
+make pyvnet-core-bridge
+```
+
+In another terminal:
+
+```sh
+make pyvnet-core-wireshark
+```
+
+This scanner enters each running Compose container network namespace with
+`nsenter`, opens a pyvnet raw IPv4 socket on `eth0`, and writes packets to the
+same PCAP file/live pipe style. It does not use tcpdump and does not change
+routes, so it will not blackhole SIP REGISTER or other service traffic.
+
+It writes:
+
+- `captures/core-ims-pyvnet.log`
+- `captures/core-ims-pyvnet.pcap`
+- `pyvnet-core-live.pcap`
+
+Run it where Podman containers exist. With Podman on macOS, that means inside
+the Podman machine:
+
+```sh
+make pyvnet-core-bridge-vm
+```
+
+The scanned CIDR set covers the core, RAN, and UE/IMS pools:
+`10.33.0.0/24`, `10.34.0.0/24`, `10.45.0.0/16`, and `10.46.0.0/16`.
+Because this is raw IPv4 capture, the PCAP can contain TCP, UDP, SCTP, PFCP,
+GTP-U, SIP, NGAP, ICMP, and other IPv4 protocols visible in the container
+namespaces.
+
+The old route-diverting TUN mode is available only for experiments and requires
+explicit flags. Do not use it for normal Docker traffic scanning:
+
+```sh
+sudo python3 examples/core_ims_pyvnet_bridge.py --mode tun --forward --configure
+```
+
 Useful Wireshark display filters:
 
 ```text

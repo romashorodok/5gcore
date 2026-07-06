@@ -96,6 +96,8 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+    ports:
+      - "127.0.0.1:55000-55999:49000-49999/udp"
     networks:
       core:
         ipv4_address: 10.33.0.124

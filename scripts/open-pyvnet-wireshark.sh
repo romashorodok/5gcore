@@ -2,11 +2,11 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-PIPE="$ROOT/pyvnet-live.pcap"
+PIPE="${1:-${PYVNET_PCAP_PIPE:-$ROOT/pyvnet-live.pcap}}"
 
 if [ ! -p "$PIPE" ]; then
     echo "Missing named pipe: $PIPE" >&2
-    echo "Start the bridge first: make pyvnet-bridge" >&2
+    echo "Start the matching pyvnet bridge first." >&2
     exit 1
 fi
 

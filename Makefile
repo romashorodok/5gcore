@@ -36,8 +36,26 @@ pyvnet-bridge:
 pyvnet-wireshark:
 	./scripts/open-pyvnet-wireshark.sh
 
+pyvnet-core-bridge:
+	python3 examples/core_ims_pyvnet_bridge.py
+
+pyvnet-core-bridge-vm:
+	./scripts/run-core-pyvnet-vm.sh
+
+pyvnet-core-wireshark:
+	./scripts/open-pyvnet-wireshark.sh pyvnet-core-live.pcap
+
+pyvnet-docker-bridge:
+	python3 examples/docker_ims_pyvnet_bridge.py
+
+pyvnet-docker-wireshark:
+	./scripts/open-pyvnet-wireshark.sh pyvnet-docker-live.pcap
+
 pyvnet-call: baresip-macos
 	./scripts/run-baresip-pyvnet.sh
+
+pyvnet-docker-call: baresip-macos
+	./scripts/run-baresip-docker-pyvnet.sh
 
 voip-logs:
 	podman compose -f docker-compose.yaml -f docker-compose.macos.yaml logs -f pcscf scscf rtpengine ue-a-edge ue-a-rtpengine baresip-echo
